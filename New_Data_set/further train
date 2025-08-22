@@ -1,0 +1,54 @@
+import pandas as pd
+from sklearn.preprocessing import StandardScaler
+import joblib
+
+# Load cleaned dataset
+df = pd.read_csv('cleaned_data.csv')
+
+# Simulate failure: change values where description contains 'ultrasonic' (case-insensitive)
+df.loc[df['description'].str.lower().str.contains('ultrasonic'), 'value'] = 120
+
+# Confirm changes
+print("Sample of simulated failure data:")
+print(df[df['description'].str.lower().str.contains('ultrasonic')].head())
+
+# Filter only UGT594 (ultrasonic) data
+ugt_df = df[df['description'].str.lower().str.contains('ultrasonic')].copy()
+
+if ugt_df.empty:
+    print("Filtered DataFrame is empty. Check if 'Ultrasonic_Sensor' exists in 'description' column.")
+    exit()
+
+# Parse timestamp
+ugt_df['@timestamp'] = pd.to_datetime(ugt_df['@timestamp'])
+ugt_df['hour'] = ugt_df['@timestamp'].dt.hour
+ugt_df['minute'] = ugt_df['@timestamp'].dt.minute
+ugt_df['second'] = ugt_df['@timestamp'].dt.second
+
+# Select features (same as training)
+features = ['value', 'hour', 'minute', 'second']
+X_new = ugt_df[features]
+
+# ✅ Load the trained scaler
+scaler = joblib.load(r'C:\Project\New Data set\belt_failure_scaler.pkl')
+
+# ✅ Apply scaling
+X_scaled = scaler.transform(X_new)
+
+print("Preprocessed data shape:", X_scaled.shape)
+
+# Load model
+model = joblib.load(r'C:\Project\New Data set\belt_failure_model.pkl')
+
+# Predict
+y_pred = model.predict(X_scaled)
+
+# Add prediction to DataFrame
+ugt_df['belt_failure_predicted'] = y_pred
+
+# Save to CSV
+import os
+output_path = r'C:\Project\New Data set\belt_failure_prediction_output.csv'
+print("Saving file to:", output_path)
+ugt_df.to_csv(output_path, index=False)
+print("✅ Predictions saved to", output_path)

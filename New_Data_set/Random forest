@@ -1,0 +1,43 @@
+import pandas as pd
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report
+from sklearn.preprocessing import StandardScaler
+
+# Load data
+df = pd.read_csv("cleaned_data.csv")
+
+# Filter for ultrasonic sensor data
+df_ultrasonic = df[df['description'].str.contains('ultrasonic', case=False, na=False)].copy()
+
+# Convert timestamp
+df_ultrasonic['@timestamp'] = pd.to_datetime(df_ultrasonic['@timestamp'])
+
+# Extract time-based features
+df_ultrasonic['hour'] = df_ultrasonic['@timestamp'].dt.hour
+df_ultrasonic['minute'] = df_ultrasonic['@timestamp'].dt.minute
+df_ultrasonic['second'] = df_ultrasonic['@timestamp'].dt.second
+
+# Create target variable
+df_ultrasonic['failure_flag'] = (df_ultrasonic['value'] > 113).astype(int)
+
+# Define features and target
+features = ['value', 'hour', 'minute', 'second']
+X = df_ultrasonic[features]
+y = df_ultrasonic['failure_flag']
+
+# Scale features
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+# Train-test split
+X_train, X_test, y_train, y_test = train_test_split(X_scaled, y, test_size=0.2, random_state=42)
+
+# Train model
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# Predict and evaluate
+y_pred = model.predict(X_test)
+print(classification_report(y_test, y_pred))
+print(df_ultrasonic['failure_flag'].value_counts())
